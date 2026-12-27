@@ -1,0 +1,28 @@
+// ACE OF KINGS 2027 - original manual timing diagnostics
+// No automated controller output. Compiler verification required.
+define SHOOT_BUTTON = XB1_X;
+int ace_enabled = TRUE;
+int shot_count = 0;
+int shot_hold_ms = 0;
+int last_shot_ms = 0;
+int shot_active = FALSE;
+main {
+    if(get_val(XB1_LB) && event_press(XB1_VIEW)) {
+        ace_enabled = !ace_enabled;
+        shot_active = FALSE;
+    }
+    if(ace_enabled) {
+        if(event_press(SHOOT_BUTTON)) {
+            shot_hold_ms = 0;
+            shot_active = TRUE;
+        }
+        if(shot_active && event_release(SHOOT_BUTTON)) {
+            last_shot_ms = shot_hold_ms;
+            if(shot_count < 32767) shot_count = shot_count + 1;
+            shot_active = FALSE;
+        }
+        if(shot_active && shot_hold_ms < 30000) {
+            shot_hold_ms = shot_hold_ms + get_rtime();
+        }
+    }
+}
