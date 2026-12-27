@@ -1,0 +1,66 @@
+// ACE OF KINGS 27 - ROYAL HYBRID
+// Independent manual practice diagnostics. No automated controller outputs.
+// Xbox controller. Compile and test in Zen Studio before use.
+define SHOOT = XB1_X;
+define ENABLE = XB1_LB;
+define MENU = XB1_VIEW;
+int enabled = TRUE;
+int active = FALSE;
+int hold_ms = 0;
+int last_ms = 0;
+int count = 0;
+int target_ms = 500;
+int error_ms = 0;
+int profile = 0;
+int early = 0;
+int late = 0;
+int on_target = 0;
+int dt = 0;
+main {
+    dt = get_rtime();
+    if(get_val(ENABLE)) {
+        if(event_press(MENU)) {
+            enabled = !enabled;
+            active = FALSE;
+        }
+        if(event_press(XB1_UP) && target_ms < 1500) target_ms = target_ms + 5;
+        if(event_press(XB1_DOWN) && target_ms > 100) target_ms = target_ms - 5;
+        if(event_press(XB1_RIGHT)) {
+            profile = profile + 1;
+            if(profile > 18) profile = 0;
+            count = 0;
+            early = 0;
+            late = 0;
+            on_target = 0;
+            active = FALSE;
+        }
+        if(event_press(XB1_LEFT)) {
+            profile = profile - 1;
+            if(profile < 0) profile = 18;
+            count = 0;
+            early = 0;
+            late = 0;
+            on_target = 0;
+            active = FALSE;
+        }
+    }
+    if(enabled) {
+        if(event_press(SHOOT)) {
+            hold_ms = 0;
+            active = TRUE;
+        } else if(active) {
+            if(hold_ms < 10000) hold_ms = hold_ms + dt;
+            if(event_release(SHOOT)) {
+                last_ms = hold_ms;
+                error_ms = last_ms - target_ms;
+                if(count < 30000) {
+                    count = count + 1;
+                    if(error_ms < -10) early = early + 1;
+                    else if(error_ms > 10) late = late + 1;
+                    else on_target = on_target + 1;
+                }
+                active = FALSE;
+            }
+        }
+    }
+}
