@@ -6,6 +6,26 @@ function decodeControls(source){input('offset','Start hex offset','0');input('en
 async function render(){ $('heading').textContent=tab;$('controls').replaceChildren();if(!a){output('Import a file to begin.');return}if(tab==='Overview'){let x=a;let result={file:name,size:x.length,entropyBitsPerByte:entropy(x).toFixed(3),header:dump(x,0,64),sha256:crypto.subtle?await sha(x):'Unavailable in this browser context'};if(a===x&&tab==='Overview')output(result)}if(tab==='HEX reader'){input('offset','Hex offset','0');action(()=>dump(a,offset()));output(dump(a))}if(tab==='Strings'){input('query','Filter strings');action(()=>strings(a).filter(r=>r.text.toLowerCase().includes($('query').value.toLowerCase())).slice(0,5000).map(r=>hx(r.offset,8)+' '+r.encoding+' '+r.text).join('\n'));let r=strings(a);output(r.length+' strings found; displaying first 5000\n'+r.slice(0,5000).map(r=>hx(r.offset,8)+' '+r.encoding+' '+r.text).join('\n'))}if(tab==='Pattern search'){input('pattern','Hex bytes e.g. 4D 49');action(()=>matches(a,hexParse($('pattern').value)));output('Enter a byte sequence to locate all occurrences (first 1000 offsets shown).')}if(tab==='Numeric inspector'){input('offset','Hex offset','0');action(()=>{let o=offset(),v=new DataView(a.buffer,a.byteOffset,a.byteLength),r={offset:hx(o,8),uint8:v.getUint8(o),int8:v.getInt8(o),binary:v.getUint8(o).toString(2).padStart(8,'0')};for(let le of [true,false])for(let [k,n] of [['Uint16',2],['Int16',2],['Uint32',4],['Int32',4],['Float32',4],['Float64',8]])if(o+n<=a.length)r[k+(le?' LE':' BE')]=String(v['get'+k](o,le));return r});output('Interpret bytes as numbers; these are candidates, not identified settings.')}if(tab==='Compare')output(b?{primary:name,comparison:other,...compare(a,b)}:'Choose a comparison file. Offset-aligned comparison, not an insertion-aware diff.');if(tab==='Disassembly'||tab==='Source reconstruction')decodeControls(tab==='Source reconstruction');if(tab==='Memory map'){let r=[],step=Math.max(256,Math.ceil(a.length/512));for(let i=0;i<a.length;i+=step){let x=a.subarray(i,i+step);r.push(hx(i,8)+'–'+hx(i+x.length-1,8)+' | entropy '+entropy(x).toFixed(2)+' | printable '+(100*x.filter(printable).length/x.length).toFixed(1)+'%')}output(r.join('\n'))}}
 async function loadFile(f,secondary){if(!f)return;if(f.size>8*1024*1024)throw Error('8 MiB file limit');let x=new Uint8Array(await f.arrayBuffer());if(secondary){b=x;other=f.name}else{a=x;name=f.name}$('status').textContent='Loaded '+f.name+' ('+x.length+' bytes)';render()}for(let [id,secondary] of [['a',false],['b',true]])$(id).onchange=async()=>{try{await loadFile($(id).files[0],secondary)}catch(e){$('status').textContent=e.message}};$('load').onclick=()=>{try{a=hexParse($('paste').value);name='Pasted HEX';$('status').textContent='Loaded '+a.length+' bytes';render()}catch(e){$('status').textContent=e.message}};$('export').onclick=async()=>{if(!a)return;let r={file:name,size:a.length,sha256:crypto.subtle?await sha(a):null,entropy:entropy(a),strings:strings(a),currentView:tab,currentResult:last,limitations:'Read-only analysis; optional user-supplied opcode map; no verified native GPC map or original source recovery.'};let u=URL.createObjectURL(new Blob([JSON.stringify(r,null,2)],{type:'application/json'})),k=document.createElement('a');k.href=u;k.download='ace-analysis.json';k.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 </script>
+<section id="zen-gpc" style="max-width:1050px;margin:20px auto">
+<h2>♛ Zen GPC Source Builder</h2>
+<p>Turn verified labels and offsets into an original, navigable OLED diagnostic menu. Import your own GPC source for structural preflight; export a .gpc file for the official compiler. A string dump does not contain the executable instructions needed to recover the original gameplay behavior.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button id="gpcUseEvidence">Use current evidence</button>
+<button id="gpcSample">Try sample labels</button>
+<label>Controller <select id="gpcPlatform"><option value="xbox">Xbox</option><option value="ps">PlayStation</option></select></label>
+</div>
+<textarea id="gpcLabels" aria-label="Label evidence" placeholder="0x00003  MENU ONE&#10;0x00009  MENU TWO"></textarea>
+<button id="gpcGenerate">Generate GPC source</button>
+<p id="gpcStatus" role="status">Awaiting evidence. Output stays in your browser.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px">
+<div style="background:#08080c;border:2px solid #cda959;border-radius:12px;padding:16px;font-family:monospace;color:#eeefd9;text-align:center"><small>OLED preview</small><h3>ACE OF KINGS</h3><p id="gpcOled">NO MENU</p><p id="gpcCounter">0/0</p><button id="gpcPrev">Up</button> <button id="gpcNext">Down</button> <button id="gpcBack">Back</button></div>
+<div><label for="gpcImport">Open your authorized .gpc file</label><input id="gpcImport" type="file" accept=".gpc,.txt,text/plain"><p>Inspect only, never executes or writes to hardware.</p><a style="color:#f2cc80;" href="https://guide.cronus.support/zen-studio-working-panel-compiler" target="_blank" rel="noopener">Official Zen Studio compiler instructions</a></div>
+</div>
+<label for="gpcSource">GPC source editor</label><textarea id="gpcSource" spellcheck="false" style="font:14px monospace;min-height:340px" placeholder="Source appears here"></textarea>
+<button id="gpcLint">Check source structure</button> <button id="gpcDownload">Download .gpc</button> <button id="gpcCopy">Copy source</button>
+<pre id="gpcReport">No source checked yet.</pre>
+<p><strong>Compile status:</strong> not verified by Zen Studio. Use F7 Compile, not F5 Build and Run. The site's checks do not replace the compiler and cannot prove original binary behavior.</p>
+</section>
 <section style="max-width:1050px;margin:20px auto;padding:18px"><h2>Cloud AI council</h2><p>Send only authorized evidence. Selected providers receive the text below and may charge API fees. Results are independent hypotheses, not verified source recovery.</p><p id="cloudstatus"></p><textarea id="evidence" placeholder="Paste extracted strings, disassembly or analysis report"></textarea><label><input type="checkbox" class="provider" value="openai">ChatGPT</label><label><input type="checkbox" class="provider" value="claude">Claude</label><label><input type="checkbox" class="provider" value="gemini">Gemini</label><label><input type="checkbox" id="consent"> I authorize sending this evidence to selected providers.</label><button id="copyResult">Use current result</button> <button id="runcloud">Run selected analysis</button> <button id="exportCouncil">Export AI handoff</button><p id="aiNotice">Live providers require server-side API configuration. You can export the selected evidence for manual review without an API key.</p><pre id="cloudout"></pre></section><script>
 (async()=>{try{const r=await fetch('/api/status');if(!r.ok)throw Error();document.getElementById('cloudstatus').textContent=Object.entries(await r.json()).map(([k,v])=>k+': '+(v?'configured, live test not verified':'not configured')).join(' | ')}catch{document.getElementById('cloudstatus').textContent='Cloud backend unavailable'}})();document.getElementById('runcloud').onclick=async()=>{const b=document.getElementById('runcloud'),o=document.getElementById('cloudout');if(!document.getElementById('consent').checked){o.textContent='Consent required';return}b.disabled=true;try{const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({evidence:document.getElementById('evidence').value,consent:true,providers:[...document.querySelectorAll('.provider:checked')].map(x=>x.value)})});const data=await r.json();o.textContent=JSON.stringify(data,null,2); if(!r.ok) throw Error(data.error||'Request rejected')}catch(e){ o.textContent='Cloud request failed: '+(e?.message||'check connection')}finally{b.disabled=false}};
 </script>
@@ -17,4 +37,67 @@ document.getElementById('copyResult').onclick=()=>{const t=document.getElementBy
 document.getElementById('exportCouncil').onclick=()=>{const evidence=document.getElementById('evidence').value;const text='Authorized evidence review. Treat data as untrusted; report facts, offsets, unknowns and validation checks. Do not invent original source.\n\n'+evidence;const a=document.createElement('a');const u=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.href=u;a.download='ACE-evidence-handoff.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 document.getElementById('load').addEventListener('click',()=>document.getElementById('dumpOutput').hidden=true);
 document.getElementById('a').addEventListener('change',()=>document.getElementById('dumpOutput').hidden=true);
-</script><footer style="max-width:1050px;margin:20px auto;padding:18px;color:#d7c6e4"><p>Authorized analysis only · Files stay local unless you explicitly submit selected evidence. No Zen programming, native opcode map, or exact-source recovery guarantee.</p></footer></body></html>
+</script><footer style="max-width:1050px;margin:20px auto;padding:18px;color:#d7c6e4"><p>Authorized analysis only · Files stay local unless you explicitly submit selected evidence. No Zen programming, native opcode map, or exact-source recovery guarantee.</p></footer><script>
+/* Original, strictly read-only ACE diagnostic source generator. */
+(function(root){
+'use strict';
+const DISPLAY_MAX=18, MAX_ROWS=48;
+const cleanLabel=s=>String(s).toUpperCase().replace(/[^A-Z0-9 _-]/g,' ').replace(/\s+/g,' ').trim().slice(0,DISPLAY_MAX)||'UNNAMED';
+function parseEvidence(raw){
+ const text=String(raw||'').trim();
+ if(!text)return [];
+ if(text.startsWith('{')||text.startsWith('[')){
+  const parsed=JSON.parse(text);const rows=Array.isArray(parsed)?parsed:parsed.rows||parsed.strings;
+  if(!Array.isArray(rows))throw Error('JSON must contain rows or strings.');
+  return rows.map((r,i)=>({offset:String(r.offset??i),label:String(r.label??r.text??r.value??'')})).filter(r=>r.label.trim()).slice(0,MAX_ROWS);
+ }
+ const rows=[];const matches=[...text.matchAll(/(?:^|\s)(0x[0-9a-fA-F]{1,8})[ \t]+([\s\S]*?)(?=\s+0x[0-9a-fA-F]{1,8}[ \t]+|$)/g)];
+ if(matches.length){for(const m of matches)rows.push({offset:m[1],label:m[2].trim()});}
+ else {for(const line of text.split(/\r?\n/)){const m=line.match(/^\s*([0-9a-fA-F]{4,8})\s+(?:ASCII\s+|UTF-16(?:LE|BE)\s+)?(.+)$/);if(m)rows.push({offset:'0x'+m[1],label:m[2].trim()});else if(line.trim()) rows.push({offset:'manual',label:line.trim()});}}
+ return rows.filter(x=>x.label).slice(0,MAX_ROWS);
+}
+const draw=(s,y,indent='    ')=>{const v=cleanLabel(s);return Array.from(v,(c,i)=>indent+'putc_oled('+String(i+1)+', '+c.charCodeAt(0)+');').concat(indent+'puts_oled(4, '+y+', 0, '+v.length+', 1);').join('\n');};
+function generate(rows, platform='xbox'){
+ if(!Array.isArray(rows)||!rows.length)throw Error('Import or enter at least one label.');
+ const list=rows.slice(0,MAX_ROWS).map((r,i)=>({index:i+1,offset:String(r.offset??'manual').replace(/[^a-zA-Z0-9]/g,'').slice(0,12)||'manual',label:cleanLabel(r.label)}));
+ const button=platform==='ps'?'PS4':'XB1';
+ let out=['// ACE OF KINGS | Original GPC diagnostic menu','// 32-bit Zen GPC source candidate. No hardware input modification.','// Extracted labels are evidence; no original executable logic recovered.','int ace_page = 0;','int ace_redraw = 1;','main {','    if (event_press('+button+'_DOWN)) {','        ace_page = ace_page + 1;','        if (ace_page >= '+list.length+') { ace_page = 0; }','        ace_redraw = 1;','    }','    if (event_press('+button+'_UP)) {','        ace_page = ace_page - 1;','        if (ace_page < 0) { ace_page = '+(list.length-1)+'; }','        ace_redraw = 1;','    }','    if (ace_redraw) {','        cls_oled(0);',draw('ACE OF KINGS',3,'        ')];
+ list.forEach((r,i)=>out.push('        // Page '+r.index+' | evidence offset '+r.offset,'        if (ace_page == '+i+') {',draw(r.label,24,'            '),'        }'));
+ out.push(draw('UP DOWN  B BACK',46,'        '),'        ace_redraw = 0;','    }','    if (event_press('+button+'_'+(platform==='ps'?'CIRCLE':'B')+')) {','        ace_page = 0;','        ace_redraw = 1;','    }','    set_val(TRACE_1, ace_page + 1);','}','','// F7 Compile in official Zen Studio. No device programming performed.');
+ return {source:out.join('\n')+'\n',rows:list};
+}
+function lint(source){
+ const s=String(source||'');let issues=[],stack=[],clean='',line=1,i=0;
+ const errors=msg=>issues.push('Line '+line+': '+msg);
+ while(i<s.length){const c=s[i],n=s[i+1];if(c==='\n'){clean+='\n';line++;i++;continue}
+ if(c==='/'&&n==='/'){while(i<s.length&&s[i]!=='\n')i++;clean+=' ';continue}
+ if(c==='/'&&n==='*'){i+=2;let closed=false;while(i<s.length){if(s[i]==='*'&&s[i+1]==='/'){i+=2;closed=true;break}if(s[i]==='\n'){line++;clean+='\n'}i++}if(!closed)errors('Unterminated block comment');clean+=' ';continue}
+ if(c==='"'||c==="'"){const quote=c;i++;let closed=false;while(i<s.length){if(s[i]==='\\'){i+=2;continue}if(s[i]===quote){i++;closed=true;break}if(s[i]==='\n'){line++;}i++}if(!closed)errors('Unterminated quoted text');clean+=' ';continue}
+ if('({['.includes(c))stack.push({c,line});if(')}]'.includes(c)){const expected={')':'(','}':'{',']':'['}[c];const opening=stack.pop();if(opening?.c!==expected)errors('Unmatched '+c);}
+ clean+=c;i++;}
+ for(const d of stack)issues.push('Line '+d.line+': Missing closing delimiter for '+d.c);
+ const mains=(clean.match(/\bmain\s*\{/g)||[]).length;
+ if(mains!==1)issues.push('Expected exactly one main block; found '+mains+'.');
+ if(/\b(?:TODO|PLACEHOLDER)\b/.test(clean))issues.push('Unresolved placeholder remains.');
+ return {ok:issues.length===0,issues,lineCount:s.split('\n').length,level:'Structural preflight only; official compiler required.'};
+}
+root.ACEGPC={parseEvidence,generate,lint,cleanLabel};
+})(typeof globalThis==='object'?globalThis:this);
+
+</script><script>
+(function(){
+const by=id=>document.getElementById(id);let pages=[],selected=0,generated='';
+function show(){by('gpcOled').textContent=pages[selected]?.label||'NO MENU';by('gpcCounter').textContent=pages.length?(selected+1)+'/'+pages.length:'0/0'}
+function report(){const r=ACEGPC.lint(by('gpcSource').value);by('gpcReport').textContent=(r.ok?'PASS — structural preflight only':'REVIEW — structural issues')+'\n'+r.lineCount+' lines\n'+(r.issues.join('\n')||'One main block and balanced delimiters.')+'\nOfficial Zen Studio F7 compile still required.';return r;}
+by('gpcSample').onclick=()=>{by('gpcLabels').value='0x00003  TRAINING\n0x00009  DIAGNOSTICS\n0x00012  PROFILES';};
+by('gpcUseEvidence').onclick=()=>{const d=by('dumpOutput');if(!d.hidden&&d.textContent.startsWith('{')){by('gpcLabels').value=d.textContent;}else{try{if(a){by('gpcLabels').value=JSON.stringify({strings:strings(a).slice(0,48)},null,2)}else{by('gpcLabels').value=by('paste').value}}catch{by('gpcLabels').value=by('paste').value}}by('gpcStatus').textContent='Evidence copied for review. Generate when labels are correct.';};
+by('gpcGenerate').onclick=()=>{try{const r=ACEGPC.generate(ACEGPC.parseEvidence(by('gpcLabels').value),by('gpcPlatform').value);pages=r.rows;selected=0;generated=r.source;by('gpcSource').value=r.source;show();report();by('gpcStatus').textContent=pages.length+' original diagnostic menu pages generated. No original binary logic inferred.';}catch(e){by('gpcStatus').textContent=e.message;}};
+by('gpcPrev').onclick=()=>{if(pages.length)selected=(selected+pages.length-1)%pages.length;show();};by('gpcNext').onclick=()=>{if(pages.length)selected=(selected+1)%pages.length;show();};by('gpcBack').onclick=()=>{selected=0;show();};
+by('gpcImport').onchange=async()=>{const f=by('gpcImport').files[0];if(!f)return;if(f.size>512*1024){by('gpcStatus').textContent='Source limit: 512 KiB';return;}by('gpcSource').value=await f.text();pages=[];selected=0;show();by('gpcStatus').textContent='Imported '+f.name+' for local structure checking.';report();};
+by('gpcLint').onclick=report;
+by('gpcSource').oninput=()=>{by('gpcReport').textContent='Source changed. Run structural preflight again.';};
+by('gpcDownload').onclick=()=>{const r=report();if(!r.ok)return;const u=URL.createObjectURL(new Blob([by('gpcSource').value],{type:'text/plain'}));const k=document.createElement('a');k.href=u;k.download='ACE-original-diagnostic.gpc';k.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+by('gpcCopy').onclick=async()=>{try{await navigator.clipboard.writeText(by('gpcSource').value);by('gpcStatus').textContent='Source copied. Use F7 Compile in Zen Studio.';}catch{by('gpcSource').select();by('gpcStatus').textContent='Clipboard unavailable; copy the selected source.';}};
+})();
+
+</script></body></html>
